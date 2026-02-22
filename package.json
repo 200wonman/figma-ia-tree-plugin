@@ -1,0 +1,14 @@
+{
+  "name": "figma-ia-tree-plugin",
+  "version": "1.0.0",
+  "description": "Figma plugin to generate IA tree diagrams from JSON data",
+  "scripts": {
+    "build": "node esbuild.js",
+    "watch": "node esbuild.js --watch"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.100.0",
+    "esbuild": "^0.20.0",
+    "typescript": "^5.3.0"
+  }
+}

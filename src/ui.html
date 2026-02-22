@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 12px;
+    color: #333;
+    padding: 16px;
+    background: #fff;
+  }
+  h2 { font-size: 14px; margin-bottom: 8px; }
+
+  .section { margin-bottom: 12px; }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+
+  textarea {
+    width: 100%;
+    height: 200px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 8px;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 11px;
+    resize: vertical;
+    line-height: 1.4;
+  }
+  textarea:focus { outline: none; border-color: #2563eb; }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .btn {
+    padding: 6px 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background: #f9fafb;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .btn:hover { background: #f3f4f6; }
+  .btn-primary {
+    background: #2563eb;
+    color: #fff;
+    border-color: #2563eb;
+    font-size: 13px;
+    padding: 8px 16px;
+    width: 100%;
+  }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+
+  .settings-toggle {
+    cursor: pointer;
+    user-select: none;
+    color: #6b7280;
+    font-size: 11px;
+    margin-bottom: 8px;
+  }
+  .settings-toggle:hover { color: #374151; }
+
+  .settings-panel { display: none; }
+  .settings-panel.open { display: block; }
+
+  .settings-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .settings-grid label { font-weight: 400; font-size: 11px; color: #6b7280; }
+  .settings-grid input {
+    width: 100%;
+    padding: 4px 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+  .settings-grid input:focus { outline: none; border-color: #2563eb; }
+
+  .error {
+    color: #dc2626;
+    font-size: 11px;
+    margin-top: 4px;
+    display: none;
+  }
+
+  .status {
+    text-align: center;
+    font-size: 11px;
+    color: #6b7280;
+    margin-top: 8px;
+  }
+
+  .type-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 10px;
+  }
+  .type-badge {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 8px;
+  }
+  .tab {
+    padding: 6px 16px;
+    border: 1px solid #ddd;
+    background: #f9fafb;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    color: #6b7280;
+  }
+  .tab:first-child { border-radius: 6px 0 0 6px; }
+  .tab:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+  .tab.active {
+    background: #2563eb;
+    color: #fff;
+    border-color: #2563eb;
+  }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+</style>
+</head>
+<body>
+  <h2>IA Tree Generator by 200wm</h2>
+
+  <div class="section">
+    <div class="tabs">
+      <div class="tab active" data-tab="text">Text</div>
+      <div class="tab" data-tab="json">JSON</div>
+    </div>
+
+    <div class="tab-content active" id="textTab">
+      <input type="text" id="rootNameInput" placeholder="프로젝트 이름 (예: Bottle Note)" style="width:100%;padding:6px 8px;border:1px solid #ddd;border-radius:6px 6px 0 0;font-size:12px;font-weight:600;border-bottom:none;">
+      <textarea id="textInput" style="border-radius:0 0 6px 6px;" placeholder="Notion에서 불릿 리스트를 복사해서 붙여넣기
+
+사용법:
+- 들여쓰기(Tab)로 계층 구조 표현
+- 괄호로 경로 표기: 홈 (/)
+- 대괄호로 타입 지정: [modal] 리뷰 작성
+
+예시:
+- 홈 (/)
+    - 추천 배너
+    - 인기 위스키
+- 검색 (/search)
+    - [component] 필터 패널
+    - 검색 결과
+    - 위스키 상세
+        - [modal] 리뷰 작성" spellcheck="false"></textarea>
+    </div>
+
+    <div class="tab-content" id="jsonTab">
+      <textarea id="jsonInput" placeholder='{ "name": "Root", "type": "root", "children": [...] }' spellcheck="false"></textarea>
+    </div>
+
+    <div class="error" id="error"></div>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="exampleBtn">Load Example</button>
+    <button class="btn" id="formatBtn">Format</button>
+    <button class="btn" id="clearBtn">Clear</button>
+  </div>
+
+  <div class="section">
+    <div class="settings-toggle" id="settingsToggle">&#9662; Settings</div>
+    <div class="settings-panel" id="settingsPanel">
+      <div class="settings-grid">
+        <div>
+          <label>Node Width</label>
+          <input type="number" id="nodeWidth" value="200" min="100" max="400">
+        </div>
+        <div>
+          <label>Node Height</label>
+          <input type="number" id="nodeHeight" value="60" min="30" max="120">
+        </div>
+        <div>
+          <label>H Gap</label>
+          <input type="number" id="hGap" value="40" min="10" max="200">
+        </div>
+        <div>
+          <label>V Gap</label>
+          <input type="number" id="vGap" value="80" min="20" max="300">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" id="generateBtn">Generate Tree</button>
+  <div class="status" id="status"></div>
+
+  <div class="type-legend">
+    <span class="type-badge" style="background:#2563eb;color:#fff;">root</span>
+    <span class="type-badge" style="background:#dbeafe;color:#1e40af;border:1px solid #2563eb;">page</span>
+    <span class="type-badge" style="background:#f9fafb;color:#374151;border:1px solid #d1d5db;">feature</span>
+    <span class="type-badge" style="background:#ffedd5;color:#9a3412;">modal</span>
+    <span class="type-badge" style="background:#dcfce7;color:#166534;">component</span>
+    <span class="type-badge" style="background:#ede9fe;color:#5b21b6;">external</span>
+  </div>
+
+<script>
+  const jsonInput = document.getElementById('jsonInput');
+  const textInput = document.getElementById('textInput');
+  const errorEl = document.getElementById('error');
+  const statusEl = document.getElementById('status');
+  const generateBtn = document.getElementById('generateBtn');
+
+  let activeTab = 'text';
+
+  // --- Tab switching ---
+  document.querySelectorAll('.tab').forEach(function(tab) {
+    tab.addEventListener('click', function() {
+      var target = tab.getAttribute('data-tab');
+      activeTab = target;
+      document.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+      tab.classList.add('active');
+      document.getElementById('textTab').classList.toggle('active', target === 'text');
+      document.getElementById('jsonTab').classList.toggle('active', target === 'json');
+      errorEl.style.display = 'none';
+    });
+  });
+
+  // --- Text parsing: indented text -> IANode tree ---
+  var VALID_TYPES = ['root', 'page', 'feature', 'modal', 'component', 'external'];
+
+  function getTypeByDepth(depth) {
+    if (depth === 0) return 'root';
+    if (depth === 1) return 'page';
+    return 'feature';
+  }
+
+  function parseTextToTree(text) {
+    var lines = text.split('\n');
+    var rawItems = [];
+
+    // Step 1: Parse each line to get raw space count and content
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (line.trim() === '') continue;
+
+      // Count leading whitespace (raw characters)
+      var spaceCount = 0;
+      var j = 0;
+      while (j < line.length) {
+        if (line[j] === '\t') {
+          spaceCount += 4; // treat tab as 4 spaces
+          j++;
+        } else if (line[j] === ' ') {
+          spaceCount++;
+          j++;
+        } else {
+          break;
+        }
+      }
+
+      var content = line.substring(j).trim();
+      // Remove bullet characters (-, *, •)
+      content = content.replace(/^[-*•]\s*/, '');
+      if (content === '') continue;
+
+      // Detect [type] tag
+      var type = null;
+      var typeMatch = content.match(/^\[(\w+)\]\s*/);
+      if (typeMatch && VALID_TYPES.indexOf(typeMatch[1]) !== -1) {
+        type = typeMatch[1];
+        content = content.substring(typeMatch[0].length);
+      }
+
+      // Extract path from parentheses: "홈 (/)" -> name="홈", path="/"
+      var path = null;
+      var pathMatch = content.match(/\s*\((\/[^)]*)\)\s*$/);
+      if (pathMatch) {
+        path = pathMatch[1];
+        content = content.substring(0, content.length - pathMatch[0].length).trim();
+      }
+
+      rawItems.push({ spaces: spaceCount, name: content, type: type, path: path });
+    }
+
+    if (rawItems.length === 0) return null;
+
+    // Step 2: Auto-detect indent unit from first indented line
+    var indentUnit = 2; // default
+    for (var k = 0; k < rawItems.length; k++) {
+      if (rawItems[k].spaces > 0) {
+        indentUnit = rawItems[k].spaces;
+        // Find the smallest non-zero indent
+        for (var m = k + 1; m < rawItems.length; m++) {
+          if (rawItems[m].spaces > 0 && rawItems[m].spaces < indentUnit) {
+            indentUnit = rawItems[m].spaces;
+          }
+        }
+        break;
+      }
+    }
+
+    // Step 3: Convert raw spaces to depth levels
+    var items = [];
+    for (var n = 0; n < rawItems.length; n++) {
+      items.push({
+        depth: Math.round(rawItems[n].spaces / indentUnit),
+        name: rawItems[n].name,
+        type: rawItems[n].type,
+        path: rawItems[n].path,
+      });
+    }
+
+    // Step 4: Build tree from flat list
+    function buildTree(index, parentDepth) {
+      var children = [];
+      while (index < items.length && items[index].depth > parentDepth) {
+        if (items[index].depth === parentDepth + 1) {
+          var item = items[index];
+          var node = {
+            name: item.name,
+            type: item.type || getTypeByDepth(item.depth),
+          };
+          if (item.path) node.path = item.path;
+          var result = buildTree(index + 1, item.depth);
+          if (result.children.length > 0) {
+            node.children = result.children;
+          }
+          children.push(node);
+          index = result.nextIndex;
+        } else {
+          // Skip items with unexpected depth
+          index++;
+        }
+      }
+      return { children: children, nextIndex: index };
+    }
+
+    // Step 5: Check if there's a single root or multiple top-level items
+    var minDepth = items[0].depth;
+    var topLevelCount = 0;
+    for (var p = 0; p < items.length; p++) {
+      if (items[p].depth === minDepth) topLevelCount++;
+    }
+
+    if (topLevelCount === 1) {
+      // Single root
+      var root = {
+        name: items[0].name,
+        type: items[0].type || 'root',
+      };
+      if (items[0].path) root.path = items[0].path;
+      var result = buildTree(1, items[0].depth);
+      if (result.children.length > 0) {
+        root.children = result.children;
+      }
+      return root;
+    } else {
+      // Multiple top-level items: wrap in auto root
+      var rootName = (document.getElementById('rootNameInput').value || '').trim() || 'Root';
+      // Shift all depths so top-level becomes depth 1
+      for (var q = 0; q < items.length; q++) {
+        items[q].depth = items[q].depth - minDepth + 1;
+      }
+      var wrapResult = buildTree(0, 0);
+      return {
+        name: rootName,
+        type: 'root',
+        children: wrapResult.children,
+      };
+    }
+  }
+
+  // --- Example data ---
+  var EXAMPLE_TEXT = 'Bottle Note\n  Home\n    Season Banner\n    Popular Whiskey\n    Community Picks\n  Search\n    [component] Filter Panel\n    Search Results\n  Whiskey Detail\n    Tasting Notes\n    Reviews\n    [modal] Review Modal\n  My Page\n    Collection\n    My Reviews\n    Settings\n  Auth\n    Login\n    [external] OAuth Callback';
+
+  var EXAMPLE_JSON = {
+    "name": "Bottle Note",
+    "type": "root",
+    "children": [
+      {
+        "name": "Home",
+        "path": "/",
+        "type": "page",
+        "children": [
+          { "name": "Season Banner", "type": "feature" },
+          { "name": "Popular Whiskey", "type": "feature" },
+          { "name": "Community Picks", "type": "feature" }
+        ]
+      },
+      {
+        "name": "Search",
+        "path": "/search",
+        "type": "page",
+        "children": [
+          { "name": "Filter Panel", "type": "component" },
+          { "name": "Search Results", "type": "feature" }
+        ]
+      },
+      {
+        "name": "Whiskey Detail",
+        "path": "/whiskey/:id",
+        "type": "page",
+        "children": [
+          { "name": "Tasting Notes", "type": "feature" },
+          { "name": "Reviews", "type": "feature" },
+          { "name": "Review Modal", "type": "modal" }
+        ]
+      },
+      {
+        "name": "My Page",
+        "path": "/mypage",
+        "type": "page",
+        "children": [
+          { "name": "Collection", "type": "feature" },
+          { "name": "My Reviews", "type": "feature" },
+          { "name": "Settings", "type": "feature" }
+        ]
+      },
+      {
+        "name": "Auth",
+        "path": "/auth",
+        "type": "page",
+        "children": [
+          { "name": "Login", "type": "feature" },
+          { "name": "OAuth Callback", "type": "external" }
+        ]
+      }
+    ]
+  };
+
+  // --- Button handlers ---
+  document.getElementById('exampleBtn').addEventListener('click', function() {
+    if (activeTab === 'text') {
+      textInput.value = EXAMPLE_TEXT;
+    } else {
+      jsonInput.value = JSON.stringify(EXAMPLE_JSON, null, 2);
+    }
+    errorEl.style.display = 'none';
+  });
+
+  document.getElementById('formatBtn').addEventListener('click', function() {
+    if (activeTab === 'json') {
+      try {
+        var parsed = JSON.parse(jsonInput.value);
+        jsonInput.value = JSON.stringify(parsed, null, 2);
+        errorEl.style.display = 'none';
+      } catch (e) {
+        errorEl.textContent = 'Invalid JSON: ' + e.message;
+        errorEl.style.display = 'block';
+      }
+    } else {
+      // Text mode: preview parsed JSON
+      var tree = parseTextToTree(textInput.value);
+      if (tree) {
+        jsonInput.value = JSON.stringify(tree, null, 2);
+        // Switch to JSON tab to show result
+        document.querySelector('.tab[data-tab="json"]').click();
+      } else {
+        errorEl.textContent = 'Please enter text data.';
+        errorEl.style.display = 'block';
+      }
+    }
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', function() {
+    if (activeTab === 'text') {
+      textInput.value = '';
+    } else {
+      jsonInput.value = '';
+    }
+    errorEl.style.display = 'none';
+    statusEl.textContent = '';
+  });
+
+  document.getElementById('settingsToggle').addEventListener('click', function() {
+    var panel = document.getElementById('settingsPanel');
+    var toggle = document.getElementById('settingsToggle');
+    panel.classList.toggle('open');
+    toggle.innerHTML = panel.classList.contains('open') ? '&#9652; Settings' : '&#9662; Settings';
+  });
+
+  // --- Generate ---
+  generateBtn.addEventListener('click', function() {
+    errorEl.style.display = 'none';
+    statusEl.textContent = '';
+
+    var data;
+
+    if (activeTab === 'text') {
+      var raw = textInput.value.trim();
+      if (!raw) {
+        errorEl.textContent = 'Please enter text data.';
+        errorEl.style.display = 'block';
+        return;
+      }
+      data = parseTextToTree(raw);
+      if (!data) {
+        errorEl.textContent = 'Could not parse text. Check indentation.';
+        errorEl.style.display = 'block';
+        return;
+      }
+    } else {
+      var rawJson = jsonInput.value.trim();
+      if (!rawJson) {
+        errorEl.textContent = 'Please enter JSON data.';
+        errorEl.style.display = 'block';
+        return;
+      }
+      try {
+        data = JSON.parse(rawJson);
+      } catch (e) {
+        errorEl.textContent = 'Invalid JSON: ' + e.message;
+        errorEl.style.display = 'block';
+        return;
+      }
+      if (!data.name || !data.type) {
+        errorEl.textContent = 'JSON must have "name" and "type" fields.';
+        errorEl.style.display = 'block';
+        return;
+      }
+    }
+
+    var config = {
+      nodeWidth: parseInt(document.getElementById('nodeWidth').value) || 200,
+      nodeHeight: parseInt(document.getElementById('nodeHeight').value) || 60,
+      hGap: parseInt(document.getElementById('hGap').value) || 40,
+      vGap: parseInt(document.getElementById('vGap').value) || 80,
+    };
+
+    generateBtn.disabled = true;
+    statusEl.textContent = 'Generating tree...';
+
+    parent.postMessage({ pluginMessage: { type: 'generate', data: data, config: config } }, '*');
+  });
+
+  window.onmessage = function(event) {
+    var msg = event.data.pluginMessage;
+    if (!msg) return;
+
+    generateBtn.disabled = false;
+
+    if (msg.type === 'done') {
+      statusEl.textContent = 'Tree generated! (' + msg.nodeCount + ' nodes)';
+    } else if (msg.type === 'error') {
+      errorEl.textContent = msg.message;
+      errorEl.style.display = 'block';
+      statusEl.textContent = '';
+    }
+  };
+</script>
+</body>
+</html>
